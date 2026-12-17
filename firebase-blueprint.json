@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "FlyerItem": {
+      "title": "FlyerItem",
+      "description": "A single purity category and USD per-gram rate on a Fidelity flyer.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "Gold purity or fineness label (e.g., 24K, 22K, 21K, 18K).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "pricePerGram": {
+          "type": "number",
+          "description": "USD buying price per gram."
+        },
+        "lowConfidence": {
+          "type": "boolean",
+          "description": "Optional OCR confidence warning flag."
+        }
+      },
+      "required": ["category", "pricePerGram"]
+    },
+    "Flyer": {
+      "title": "Flyer",
+      "description": "Daily Fidelity Printers and Refiners gold buying price schedule keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "Effective flyer date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code (typically USD).",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of purity category prices."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Printed remarks and notes from the flyer.",
+          "maxLength": 2000
+        },
+        "source": {
+          "type": "string",
+          "enum": ["demo", "scanned", "manual"],
+          "description": "Origin of the flyer entry."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the schedule is published to desk users."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the admin who saved or updated this flyer.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "date",
+        "currency",
+        "items",
+        "notes",
+        "source",
+        "published",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Signed-in user preferences (no sensitive PII or client-editable roles).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google sign-in.",
+          "maxLength": 120
+        },
+        "preferredUnit": {
+          "type": "string",
+          "enum": ["gram", "ounce"],
+          "description": "Preferred weight unit."
+        },
+        "preferredTheme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred UI color theme."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "preferredUnit", "preferredTheme", "createdAt", "updatedAt"]
+    },
+    "PriceAlert": {
+      "title": "PriceAlert",
+      "description": "User-configured price threshold or change alert rule.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["above", "below", "change_pct"]
+        },
+        "threshold": {
+          "type": "number"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "lastTriggeredAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "category",
+        "condition",
+        "threshold",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Server-controlled admin role assignment document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/flyers/{flyerId}": {
+      "schema": { "$ref": "#/entities/Flyer" },
+      "description": "Published Fidelity gold price flyers readable by verified users and writable only by Admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User preferences scoped strictly to the owning user."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/PriceAlert" },
+      "description": "Personal price alert rules owned by the user."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Explicit admin UID registry managed only by existing admins."
+    }
+  }
+}

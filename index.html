@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Gold Desk by Mining Zimbabwe</title>
+    <meta
+      name="description"
+      content="Track daily gold prices from Fidelity Printers and Refiners flyers with AI scanning, gram-to-ounce conversion, history charts, calculators, price alerts, and branded reports."
+    />
+    <meta property="og:title" content="Gold Desk by Mining Zimbabwe" />
+    <meta
+      property="og:description"
+      content="Track daily gold prices from Fidelity Printers and Refiners flyers with AI scanning, gram-to-ounce conversion, history charts, calculators, price alerts, and branded reports."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/assets/aistudio/Mining_Zimbabwe_Logo_bd29d4ee.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="/assets/aistudio/Mining_Zimbabwe_Logo_bd29d4ee.png" />
+    <meta name="theme-color" content="#0B0B0C" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gold Desk" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      window.__pwaDeferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__pwaDeferredPrompt = e;
+        window.dispatchEvent(new CustomEvent('pwa-prompt-available'));
+      });
+      window.addEventListener('appinstalled', function () {
+        window.__pwaDeferredPrompt = null;
+        window.dispatchEvent(new CustomEvent('pwa-app-installed'));
+      });
+    </script>
+  </head>
+  <body class="bg-[#F7F4ED] dark:bg-[#0B0B0C] text-[#141416] dark:text-[#F5F2EB] antialiased selection:bg-[#B8902F]/30 selection:text-[#8F6714] dark:selection:text-[#F2D27A]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

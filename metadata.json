@@ -1,0 +1,6 @@
+{
+  "name": "Gold Desk by Mining Zimbabwe",
+  "description": "Track daily gold prices from Fidelity Printers and Refiners flyers with AI scanning, gram-to-ounce conversion, history charts, calculators, price alerts, and branded reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,277 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'nyashasungiso@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidFlyer(data) {
+      return data.keys().hasAll([
+          'date',
+          'currency',
+          'items',
+          'notes',
+          'source',
+          'published',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'date',
+          'currency',
+          'items',
+          'notes',
+          'source',
+          'published',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.date is string &&
+        data.date.size() == 10 &&
+        data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.currency is string &&
+        data.currency.size() >= 1 &&
+        data.currency.size() <= 12 &&
+        data.items is list &&
+        data.items.size() >= 1 &&
+        data.items.size() <= 25 &&
+        data.items[0] is map &&
+        data.items[0].keys().hasAll(['category', 'pricePerGram']) &&
+        data.items[0].keys().hasOnly(['category', 'pricePerGram', 'lowConfidence']) &&
+        data.items[0].category is string &&
+        data.items[0].category.size() >= 1 &&
+        data.items[0].category.size() <= 32 &&
+        data.items[0].pricePerGram is number &&
+        data.items[0].pricePerGram > 0 &&
+        data.items[0].pricePerGram <= 100000 &&
+        data.notes is string &&
+        data.notes.size() <= 2000 &&
+        data.source in ['demo', 'scanned', 'manual'] &&
+        data.published is bool &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.uid &&
+        data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'preferredUnit',
+          'preferredTheme',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'preferredUnit',
+          'preferredTheme',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.uid.size() <= 128 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.preferredUnit in ['gram', 'ounce'] &&
+        data.preferredTheme in ['dark', 'light'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, userId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'category',
+          'condition',
+          'threshold',
+          'enabled',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'category',
+          'condition',
+          'threshold',
+          'enabled',
+          'lastTriggeredAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.ownerId is string &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId.size() <= 128 &&
+        data.category is string &&
+        data.category.size() >= 1 &&
+        data.category.size() <= 32 &&
+        data.condition in ['above', 'below', 'change_pct'] &&
+        data.threshold is number &&
+        data.threshold > 0 &&
+        data.threshold <= 1000000 &&
+        data.enabled is bool &&
+        (!('lastTriggeredAt' in data) || (data.lastTriggeredAt is string && data.lastTriggeredAt.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminEntry(data, adminId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == adminId &&
+        data.grantedBy is string &&
+        data.grantedBy == request.auth.uid &&
+        data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Startup Connection Check ---
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+
+    // --- Official Fidelity Gold Flyers ---
+    match /flyers/{flyerId} {
+      allow get: if isValidId(flyerId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(flyerId) &&
+        isAdmin() &&
+        isValidFlyer(incoming()) &&
+        incoming().date == flyerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(flyerId) &&
+        isAdmin() &&
+        isValidFlyer(incoming()) &&
+        incoming().date == flyerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'currency',
+          'items',
+          'notes',
+          'source',
+          'published',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(flyerId) && isAdmin();
+    }
+
+    // --- User Preferences & Private Alerts ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'preferredUnit',
+          'preferredTheme',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /alerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == userId;
+        allow create: if isValidId(userId) &&
+          isValidId(alertId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          isValidAlert(incoming(), userId) &&
+          incoming().id == alertId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(alertId) &&
+          isOwner(userId) &&
+          isValidAlert(incoming(), userId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'category',
+            'condition',
+            'threshold',
+            'enabled',
+            'lastTriggeredAt',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+      }
+    }
+
+    // --- Admin Role Registry ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) &&
+        isAdmin() &&
+        isValidAdminEntry(incoming(), adminId) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+  }
+}
